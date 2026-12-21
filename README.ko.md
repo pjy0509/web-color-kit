@@ -175,18 +175,19 @@ ColorKit.from({ l: 0.5, a: 10, b: 10 }, 'lab').space     // 'lab'
 - 색 공간은 `alpha`를 제외한 객체의 키로 감지합니다. 키 순서는 관계없습니다.
 - `{l, a, b}`와 `{l, c, h}`는 `l`이 -1에서 1 사이면 OKLab과 OKLCH, 아니면 CIE Lab과 LCH입니다.
 - `{h, s, b}`는 HSB입니다. `b` 대신 `v`를 사용한 `hsv`로 저장합니다.
-- 키가 빠지거나 남으면 예외가 발생합니다.
+- 키가 빠지거나 남으면 예외가 발생합니다. 숫자가 아닌 채널도 예외가 발생합니다.
 - Color는 객체의 복사본을 저장합니다. 이후에 객체를 변경해도 Color는 바뀌지 않습니다.
 
 `from(value, space)`는 감지 없이 `value`를 `space`의 값으로 사용합니다. `l`이 1 이하인 CIE Lab·LCH 색에 사용합니다.
 
-- 키는 검사하지 않습니다. 다른 색 공간의 값을 지정하면 채널이 `NaN`이 됩니다.
+- `value`는 `alpha`를 제외하고 `space`의 키만 가진 객체여야 하고, 채널은 모두 숫자여야 합니다. `'hsv'`에는 `{h, s, b}`도 지정할 수 있습니다. 그 외의 값은 예외가 발생합니다.
 
   ```js
-  ColorKit.from({ r: 255, g: 0, b: 0 }, 'hsl').css()  // 'hsl(NaNdeg NaN% NaN%)'
+  ColorKit.from({ r: 255, g: 0, b: 0 }, 'hsl')  // Error 발생: hsl expects keys "h,l,s", not "b,g,r".
   ```
 
-- `'hex'`의 `value`는 hex 문자열이고, 표기한 대로 저장합니다. 다른 문자열을 지정하면 예외가 발생합니다.
+- `'hex'`의 `value`는 hex 문자열이고, 표기한 대로 저장합니다. 그 외의 값은 예외가 발생합니다.
+- `convert()`와 `toCss()`도 `value`를 같은 방식으로 검사합니다.
 
 ## 변환
 
@@ -298,7 +299,10 @@ ColorKit.parse('notacolor')                                       // Error 발�
 | `Failed to parse hue: "1x".` | 각도가 아닌 hue |
 | `Not supported color: "notacolor".` | 브라우저가 색으로 해석하지 못하는 문자열, 쓰이는 위치에 따라 값이 달라지는 문자열(`inherit`, `currentcolor`, `var()` 등) |
 | `Cannot resolve color without a DOM: "red".` | DOM이 없는 환경에서 브라우저로 해석할 문자열 |
-| `Invalid hex color: "red".` | `'hex'`에 hex가 아닌 문자열을 지정한 `from()`, `convert()` |
+| `Invalid hex color: "red".` | `'hex'`에 hex 문자열이 아닌 값을 지정한 `from()`, `convert()`, `toCss()` |
+| `hsl expects keys "h,l,s", not "b,g,r".` | 색 공간의 키와 다른 키를 가진 객체를 지정한 `from()`, `convert()`, `toCss()` |
+| `hsl expects an object with keys "h,l,s", not "#ff0000".` | 객체가 아닌 값을 지정한 `from()`, `convert()`, `toCss()` |
+| `rgb channel "r" is not a number: "255".` | 객체의 채널이나 알파가 숫자가 아님 |
 | `Unknown color space: "foo".` | 지원하지 않는 색 공간을 지정한 `from()` |
 | `Unknown source color space: "foo".` | 지원하지 않는 `from`을 지정한 `convert()` |
 | `Unknown target color space: "foo".` | 지원하지 않는 대상 색 공간을 지정한 `convert()`, `to()`, `css()` |

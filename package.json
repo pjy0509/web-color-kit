@@ -1,6 +1,6 @@
 {
   "name": "web-color-kit",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "TypeScript color library down to IE 9 — parses CSS color strings and channel objects in 15 color spaces (hex, RGB, HSL, HSV, HWB, CMY, CMYK, YUV, YCbCr, YIQ, XYZ, Lab, LCH, OKLab, OKLCH), converts between them and writes CSS, with a browser fallback for named colors, color-mix() and relative colors.",
   "author": "Park Jungyoung <qkrwnss0509@gmail.com> (https://github.com/pjy0509)",
   "type": "module",

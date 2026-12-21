@@ -250,6 +250,8 @@ export interface ColorKitInstance {
      *
      * @param value - Channel value in `space`.
      * @param space - The space `value` belongs to.
+     * @throws When `value` is not a value of `space`: a hex string for `'hex'`, else an object with exactly that
+     * space's keys holding numbers (`{h, s, b}` is taken for `'hsv'`).
      * @example
      * ColorKit.from({l: 0.5, a: 10, b: 10}, 'lab'); // forced CIE Lab
      */
@@ -278,6 +280,7 @@ export interface ColorKitInstance {
      * @param from - Source color space.
      * @param to - Target color space.
      * @returns Channel value in the `to` space. Alpha is propagated as-is.
+     * @throws When `value` is not a value of `from`, as {@link ColorKitInstance.from} checks it.
      * @example
      * ColorKit.convert('#ff6b35', 'hex', 'oklch'); // { l: 0.7045166705279484, c: 0.19259458989549297, h: 39.230788982124295, alpha: undefined }
      */
@@ -294,6 +297,7 @@ export interface ColorKitInstance {
      *
      * @param value - Channel value in `space`.
      * @param space - The space `value` belongs to.
+     * @throws When `value` is not a value of `space`, as {@link ColorKitInstance.from} checks it.
      */
     toCss(value: ColorValue, space: ColorSpace): string;
 }
@@ -1389,16 +1393,19 @@ function convert(value: ColorValue, from: ColorSpace, to: ColorSpace): ColorValu
 
     if (source === undefined) throw new Error('Unknown source color space: \"' + from + '\".');
     if (target === undefined) throw new Error('Unknown target color space: \"' + to + '\".');
-    if (from === to) return value;
+
+    const checked: ColorValue = checkedValue(value, from);
+
+    if (from === to) return checked;
 
     if (source.perceptual && target.perceptual) {
         const toXyz: (value: any) => XYZ = PERCEPTUAL_TO_XYZ[from] as (value: any) => XYZ;
         const fromXyz: (value: XYZ) => any = XYZ_TO_PERCEPTUAL[to] as (value: XYZ) => any;
 
-        return fromXyz(toXyz(value));
+        return fromXyz(toXyz(checked));
     }
 
-    return target.fromSrgb(source.toSrgb(value));
+    return target.fromSrgb(source.toSrgb(checked));
 }
 
 /* ───────────── CSS / functional-notation serialization ───────────── */
@@ -1408,7 +1415,7 @@ function serializeAlpha(alpha: number | undefined): string {
 }
 
 function toCss(value: ColorValue, space: ColorSpace): string {
-    return serialize(value, space, false);
+    return serialize(checkedValue(value, space), space, false);
 }
 
 /** Whether the hue of `value` is powerless in `space` (CSS Color 4 §4.4.1). */
@@ -1592,6 +1599,84 @@ const KEY_SIGNATURES: Record<string, ColorSpace> = {
     'i,q,y': 'yiq'
 };
 
+// Each space's channel keys, sorted, alpha aside.
+const SPACE_KEYS: Record<Exclude<ColorSpace, 'hex'>, string> = {
+    rgb: 'b,g,r',
+    hsl: 'h,l,s',
+    hsv: 'h,s,v',
+    hwb: 'b,h,w',
+    cmy: 'c,m,y',
+    cmyk: 'c,k,m,y',
+    yuv: 'u,v,y',
+    ycbcr: 'cb,cr,y',
+    yiq: 'i,q,y',
+    xyz: 'x,y,z',
+    lab: 'a,b,l',
+    lch: 'c,h,l',
+    oklab: 'a,b,l',
+    oklch: 'c,h,l'
+};
+
+function describe(value: unknown): string {
+    if (typeof value === 'string') return '\"' + value + '\"';
+
+    try {
+        const json: string | undefined = typeof JSON !== 'undefined' ? JSON.stringify(value) : undefined;
+
+        if (typeof json === 'string') return json;
+    } catch (error: unknown) {
+        // A cyclic object: written below.
+    }
+
+    return String(value);
+}
+
+/**
+ * `value` checked as a value of `space` (from(), convert() and toCss() take no detection): a hex string for `hex`,
+ * else an object with exactly the space's keys and numbers in them; `{h, s, b}` is read as `hsv`. An unknown space passes.
+ */
+function checkedValue(value: unknown, space: ColorSpace): ColorValue {
+    if (space === 'hex') {
+        if (typeof value !== 'string') throw new Error('Invalid hex color: ' + describe(value) + '.');
+
+        hexToSrgb(value);
+
+        return value;
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(SPACE_KEYS, space)) return value as ColorValue;
+
+    const keys: string = SPACE_KEYS[space];
+
+    if (typeof value !== 'object' || value === null || Object.prototype.toString.call(value) === '[object Array]') {
+        throw new Error(space + ' expects an object with keys \"' + keys + '\", not ' + describe(value) + '.');
+    }
+
+    const channels: Record<string, unknown> = value as Record<string, unknown>;
+    const found: string[] = [];
+
+    for (const key in channels) {
+        if (Object.prototype.hasOwnProperty.call(channels, key) && key !== 'alpha') found.push(key);
+    }
+
+    const signature: string = found.sort().join(',');
+    const hsb: boolean = space === 'hsv' && signature === 'b,h,s';
+
+    if (signature !== keys && !hsb) throw new Error(space + ' expects keys \"' + keys + '\", not \"' + signature + '\".');
+
+    for (let index: number = 0; index < found.length; index++) {
+        const channel: unknown = channels[found[index]];
+
+        if (typeof channel !== 'number' || isNotANumber(channel)) throw new Error(space + ' channel \"' + found[index] + '\" is not a number: ' + describe(channel) + '.');
+    }
+
+    if (channels.alpha !== undefined && (typeof channels.alpha !== 'number' || isNotANumber(channels.alpha))) {
+        throw new Error(space + ' channel \"alpha\" is not a number: ' + describe(channels.alpha) + '.');
+    }
+
+    return hsb ? {h: channels.h as number, s: channels.s as number, v: channels.b as number, alpha: channels.alpha as number | undefined} : value as ColorValue;
+}
+
 function objectSignature(input: ColorObjectInput): string {
     const keys: string[] = [];
 
@@ -1729,13 +1814,19 @@ function detect(color: string): Detected {
 /* ───────────── Public entry points — every return is a Color ───────────── */
 
 function parse(input: string | ColorObjectInput): Color {
-    const detected: Detected = typeof input === 'string' ? detect(input) : detectObjectSpace(input);
+    if (typeof input === 'string') {
+        const detected: Detected = detect(input);
 
-    return createColor(detected.space, detected.value);
+        return createColor(detected.space, detected.value);
+    }
+
+    const found: Detected = detectObjectSpace(input);
+
+    return createColor(found.space, checkedValue(found.value, found.space));
 }
 
 function from(value: ColorValue, space: ColorSpace): Color {
-    return createColor(space, value);
+    return createColor(space, checkedValue(value, space));
 }
 
 function to(input: string | ColorObjectInput, space: ColorSpace): Color {

@@ -175,18 +175,19 @@ ColorKit.from({ l: 0.5, a: 10, b: 10 }, 'lab').space     // 'lab'
 - The space is detected from the object's keys, `alpha` aside, in any order.
 - `{l, a, b}` and `{l, c, h}` are OKLab and OKLCH when `l` is between -1 and 1, CIE Lab and LCH otherwise.
 - `{h, s, b}` is HSB, stored as `hsv` with `v` in place of `b`.
-- A missing or extra key throws.
+- A missing or extra key throws, and so does a channel that is not a number.
 - A Color keeps a copy of the object. Changing the object afterwards does not change the Color.
 
 `from(value, space)` takes `value` as a value of `space`, without detection. Use it for a CIE Lab or LCH color with `l` of 1 or below.
 
-- The keys are not checked. A value of another space gives `NaN`:
+- `value` must be an object with exactly the keys of `space`, `alpha` aside, each a number. `{h, s, b}` is taken for `'hsv'`. Anything else throws:
 
   ```js
-  ColorKit.from({ r: 255, g: 0, b: 0 }, 'hsl').css()  // 'hsl(NaNdeg NaN% NaN%)'
+  ColorKit.from({ r: 255, g: 0, b: 0 }, 'hsl')  // throws Error: hsl expects keys "h,l,s", not "b,g,r".
   ```
 
-- In `'hex'`, `value` is a hex string, stored as written. Any other string throws.
+- In `'hex'`, `value` is a hex string, stored as written. Anything else throws.
+- `convert()` and `toCss()` check `value` the same way.
 
 ## Converting
 
@@ -298,7 +299,10 @@ Every error is an `Error` with one of these messages.
 | `Failed to parse hue: "1x".` | A hue that is not an angle |
 | `Not supported color: "notacolor".` | A string the browser does not read as a color, or a value that depends on where it is used (`inherit`, `currentcolor`, `var()`, …) |
 | `Cannot resolve color without a DOM: "red".` | A string for the browser, where there is no DOM |
-| `Invalid hex color: "red".` | `from()` and `convert()` with `'hex'` and a string that is not hex |
+| `Invalid hex color: "red".` | `from()`, `convert()` and `toCss()` with `'hex'` and a value that is not a hex string |
+| `hsl expects keys "h,l,s", not "b,g,r".` | `from()`, `convert()` and `toCss()` with an object whose keys are not the space's |
+| `hsl expects an object with keys "h,l,s", not "#ff0000".` | `from()`, `convert()` and `toCss()` with a value that is not an object |
+| `rgb channel "r" is not a number: "255".` | A channel or alpha in an object that is not a number |
 | `Unknown color space: "foo".` | `from()` with an unknown space |
 | `Unknown source color space: "foo".` | `convert()` with an unknown `from` |
 | `Unknown target color space: "foo".` | `convert()`, `to()` and `css()` with an unknown target space |
