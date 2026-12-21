@@ -815,9 +815,9 @@ toCss(value: ColorValue, space: ColorSpace): string;</code></pre>
             return null;
         });
 
-    load('https://unpkg.com/web-color-kit@0.0.1/dist/color-kit.umd.min.js')
+    load('https://unpkg.com/web-color-kit@0.0.2/dist/color-kit.umd.min.js')
         .catch(function () {
-            return load('https://cdn.jsdelivr.net/npm/web-color-kit@0.0.1/dist/color-kit.umd.min.js');
+            return load('https://cdn.jsdelivr.net/npm/web-color-kit@0.0.2/dist/color-kit.umd.min.js');
         })
         .then(boot)
         .catch(function (error) {
