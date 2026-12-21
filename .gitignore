@@ -1,0 +1,13 @@
+/node_modules/
+/node_modules/*
+/package-lock.json
+/.idea/
+/.idea/*
+/src/index.html
+/dist
+/dist/*
+
+web-color-kit.iml
+
+# Claude Code skills and settings, kept on this machine
+/.claude/
